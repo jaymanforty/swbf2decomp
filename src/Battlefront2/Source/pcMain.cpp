@@ -1,6 +1,9 @@
 #define _CRT_SECURE_NO_WARNINGS
 
 #include <windows.h>
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
 
 #include <d3d9.h>
 #include <process.h>
@@ -371,6 +374,9 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         }
     }
 
+#if _MSC_VER >= 1930
+    ModLoader::Initialize();
+#endif
     RedWarning::Init();
     GameLoop::SetNextMission(0);
 

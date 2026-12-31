@@ -1,3 +1,6 @@
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
 #include <d3dx9math.h>
 #include <float.h>
 #include <string.h>
@@ -163,6 +166,15 @@ void Damageable::SetCurHealth(float fHealth, bool bNotify, DamageOwner* pOwner)
         if (bNotify)
         {
             HealthChangeCallback(false, fDifference);
+#if _MSC_VER >= 1930
+            if (fDifference < 0 && fOld > 0) {
+                auto object = GetGameObject();
+                auto unit = object ? object->GetControllable() : nullptr;
+                auto c = unit ? unit->GetCharacter() : nullptr;
+                if (c && c->IsPlayer() && c->GetUnit() == unit)
+                    ModLoader::Dispatch("PlayerHeal", {{"playerId",c->GetPlayerId()}}, "amount", -fDifference);
+            }
+#endif
         }
         else
         {
@@ -425,6 +437,9 @@ void Damageable::ApplyDamageCommon(const DamageDesc& damage, unsigned int uFlags
         if (fHealthLost > 0.0f)
         {
             float fHealth = mCurHealth - fHealthLost;
+#if _MSC_VER >= 1930
+            float beforeDamage = mCurHealth;
+#endif
             bDamaged = true;
             float fFloor = mAIDamageThreshold * mMaxHealth;
             mCurHealth = fHealth;
@@ -440,6 +455,12 @@ void Damageable::ApplyDamageCommon(const DamageDesc& damage, unsigned int uFlags
                     mCurHealth = fHealth + fHealthLost;
                 }
             }
+#if _MSC_VER >= 1930
+            auto victim = pObject->GetControllable();
+            if (victim && victim->GetCharacter() && victim->GetCharacter()->GetUnit() == victim)
+                ModLoader::CombatEvents::Damage(victim->GetCharacter()->GetPlayerId(),
+                    pAttacker ? pAttacker->GetPlayerId() : -1, beforeDamage, mCurHealth);
+#endif
             HealthChangeCallback(false, fHealthLost);
             SpreadDamageEvent(damage, bIsShot, vPos, fHealthLost, 0.0f);
 

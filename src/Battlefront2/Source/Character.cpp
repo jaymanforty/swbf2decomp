@@ -56,6 +56,10 @@
 #include "ShellLoop.h"
 #include "TeamAssist.h"
 
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
+
 // GLOBAL: SWBF2 0x01e30330
 int Character::sCharacterLimit;
 // GLOBAL: SWBF2 0x01e30334
@@ -635,6 +639,7 @@ bool Character::Update(float fDeltaTime)
 
     mTakeoverFirstTime = false;
     Spawn(mPost->GetMatrixOnSpawnPath(mTeamNumber != GetTeam(mPost->GetGameObject())));
+
     return true;
 }
 
@@ -787,6 +792,9 @@ void Character::ChangeClass(int iClassIndex)
 
     delete mUnit;
     mUnit = 0;
+#if _MSC_VER >= 1930
+    ModLoader::CharacterEvents::ClassChangeScope change(GetIndex(this), mClassIndex);
+#endif
     SelectClass(iClassIndex);
     Spawn(mMatrix);
 
@@ -1035,7 +1043,9 @@ void Character::Spawn(const PblMatrix& mMatrix)
     }
 
     EventManager::CharacterEvent::mSpawn.Trigger(*this, EventManager::noContext);
-
+#if _MSC_VER >= 1930
+    ModLoader::CharacterEvents::Spawn(GetIndex(this), mPlayerId, mClassIndex);
+#endif
     if (mPlayerId >= 0 && NetGame::IsEnabled() && !(netEnabledNext && netClientActive))
     {
         mSpawnTime = NetComm::GetTime();
@@ -1075,10 +1085,17 @@ bool Character::ChangeTeam(int iTeam)
         Team* pTeam = Team::sTeams[iTeam];
         if (pTeam->mMemberCount < pTeam->GetMemberLimit())
         {
+#if _MSC_VER >= 1930
+            int oldTeam = mTeamNumber;
+#endif
             mTeamPtr->RemoveMember(this);
             mTeamNumber = iTeam;
             mTeamPtr = pTeam;
             pTeam->AddMember(this);
+#if _MSC_VER >= 1930
+            if (IsPlayer()) ModLoader::Dispatch("PlayerTeamChange",
+                {{"playerId",mPlayerId},{"oldTeam",oldTeam},{"team",iTeam}});
+#endif
             return true;
         }
     }
@@ -1264,7 +1281,9 @@ void Character::Died()
     {
         pKiller = reinterpret_cast<EntityPortableTurret*>(rOwner.mGameObject->GetEntity())->mOwnerChar;
     }
-
+#if _MSC_VER >= 1930
+    ModLoader::CharacterEvents::Death(GetIndex(this), mPlayerId, pKiller ? pKiller->GetPlayerId() : -1);
+#endif
     NetGame::MessageType eType;
     bool bMessage;
     if (pKiller)
@@ -1273,10 +1292,16 @@ void Character::Died()
         if (iAffiliation < 0)
         {
             GetPlayerStats(pKiller).AddKill(this, pDeadObject);
+#if _MSC_VER >= 1930
+            ModLoader::CombatEvents::Kill(pKiller->GetPlayerId(), mPlayerId, false);
+#endif
         }
         else if (iAffiliation > 0)
         {
             GetPlayerStats(pKiller).AddAllyKill(this, pDeadObject);
+#if _MSC_VER >= 1930
+            ModLoader::CombatEvents::Kill(pKiller->GetPlayerId(), mPlayerId, true);
+#endif
         }
         pKiller->mAdrenaline.AddKill();
         if (!NetGame::IsEnabled() && CameraManager::Instance()->GetNumCameras() == 1)

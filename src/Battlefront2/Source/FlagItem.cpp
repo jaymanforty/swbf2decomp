@@ -1,3 +1,6 @@
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +74,10 @@ bool FlagItem::Drop()
 {
     FlagItem* pItem = this;
     EventManager::FlagEvent::mDrop.Trigger(*pItem, *reinterpret_cast<EntityItem*>(pItem)->mOwner);
+#if _MSC_VER >= 1930
+    auto carrier = reinterpret_cast<EntityItem*>(pItem)->mOwner;
+    ModLoader::Dispatch("FlagDrop", {{"entityId",GetId()},{"playerId",carrier ? carrier->GetPlayerId() : -1}});
+#endif
 
     AI::EventInfo event(AI::EVT_CTF_FlagDrop, reinterpret_cast<GameObject*>(pItem));
     ControllerManager::BroadcastEvent(&event, 1000);
@@ -131,6 +138,9 @@ void FlagItem::ResetFlag()
     pItem->mLastPosition = pItem->mStartPosition;
 
     EventManager::FlagEvent::mReset.Trigger(*pItem, EventManager::noContext);
+#if _MSC_VER >= 1930
+    ModLoader::Dispatch("FlagReturn", {{"entityId",GetId()}});
+#endif
     AI::EventInfo event(AI::EVT_CTF_FlagKill, reinterpret_cast<GameObject*>(pItem));
     ControllerManager::BroadcastEvent(&event, 1000);
 
@@ -822,6 +832,9 @@ bool FlagItem::CollisionCallback(const CollisionResult* pResult, CollisionObject
             (((pObject->mTeam ^ mTeam) & 0xf) || (mAllowTeamPickup && mMoved)) &&
             PickUp(pObject))
         {
+#if _MSC_VER >= 1930
+            ModLoader::Dispatch("FlagPickup", {{"entityId",GetId()},{"playerId",mOwner->GetPlayerId()}});
+#endif
             EventManager::FlagEvent::mPickUp.Trigger(*this, *mOwner);
             return true;
         }

@@ -1,3 +1,6 @@
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
 #include <d3dx9math.h>
 #include "CommandPost.h"
 
@@ -1420,6 +1423,10 @@ bool CommandPost::Update(float fDeltaTime)
                     GetGameObject()->mPerceivedTeam = mHoldTeam;
                 }
                 EventManager::CommandPostEvent::mFinishCapture.Trigger(*this, mHoldPlayerMask);
+#if _MSC_VER >= 1930
+                ModLoader::Dispatch("CommandPostCapture", {{"entityId",GetGameObject()->GetId()},
+                    {"team",mHoldTeam},{"playerMask",static_cast<long long>(mHoldPlayerMask)}});
+#endif
                 mSoundTransition.Stop(true);
 
                 Team* pTeam = Team::sTeams[GetGameObject()->mTeam];

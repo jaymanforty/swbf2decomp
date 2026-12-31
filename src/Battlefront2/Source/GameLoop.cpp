@@ -7,6 +7,10 @@
 #include <string.h>
 
 #include "GameLoop.h"
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#include "ModLoader/API/Gameplay.h"
+#endif
 #include "SkyManager.h"
 #include "BootDisplay.h"
 #include "RedEngineFL/Application/RedTerrain.h"
@@ -1006,6 +1010,11 @@ int GameLoop::PostLoad()
     LuaHelper::CloseScript();
     FLInputManager::s_instance.Update(0.0f);
     NetGame::CreateVeryLast();
+#if _MSC_VER >= 1930
+    ModLoader::StartRuntime(!NetGame::IsEnabled() || NetGame::IsHost(),
+                            !NetGame::IsEnabled() || !NetGame::IsDedicated());
+    ModLoader::GameEvents::RoundStart();
+#endif
     return 0;
 }
 
@@ -1085,6 +1094,9 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
         return;
     }
 
+#if _MSC_VER >= 1930
+    ModLoader::Gameplay::FlushKills();
+#endif
     Lua_Callbacks::DoPeriodicLuaGC(false);
 
     if (NetGame::IsEnabled())
@@ -1407,6 +1419,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
         NetGame::EnterClient();
     }
 
+#if _MSC_VER >= 1930
+    if (bGameOverNow)
+        ModLoader::GameEvents::RoundEnd(Team::GetWinningTeams());
+#endif
     if (bGameOverNow && !EndDisplay::Instance()->HasBeenDisplayed())
     {
         EndDisplay::Instance()->Show(Team::sWinningTeams, END_DISPLAY_TIME);
@@ -1505,6 +1521,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 // FUNCTION: SWBF2 0x00533370
 int GameLoop::Cleanup()
 {
+#if _MSC_VER >= 1930
+    ModLoader::GameEvents::Cleanup();
+    ModLoader::StopRuntime();
+#endif
     if (RedMissionLog::Enabled())
     {
         _exit(0);

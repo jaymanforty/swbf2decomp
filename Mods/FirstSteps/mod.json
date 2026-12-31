@@ -1,0 +1,8 @@
+{
+  "id": "testmod",
+  "name": "Test Mod",
+  "apiVersion": 1,
+  "enabled": true,
+  "side": "server",
+  "entry": "main.lua"
+}

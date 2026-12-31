@@ -142,6 +142,10 @@
 #include "EntityPropAnimated.h"
 #include "EntityWater.h"
 
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
+
 inline void NetEventVector::Set(const PblVector3& value)
 {
     x = value.GetX();
@@ -8079,6 +8083,14 @@ void NetGame::AddChatMessageToQue(bool local, int player, unsigned __int64 mask,
     message->msg[127] = 0;
     message->flag = flag;
     message->code = code;
+#if _MSC_VER >= 1930
+    if (local && player >= 0 && player < 64 && !flag) {
+        char utf8[512];
+        if (WideCharToMultiByte(CP_UTF8, 0, reinterpret_cast<const wchar_t*>(message->msg),
+                                -1, utf8, sizeof(utf8), nullptr, nullptr))
+            ModLoader::Dispatch("PlayerChat", {{"playerId",player}}, nullptr, 0, utf8);
+    }
+#endif
     PblList<NG_ChatMsg>& queue = local ? netGameChatMsgServer : netGameChatMsgClient;
     queue.AddLast(&message->mNode, message);
 }
@@ -9779,6 +9791,9 @@ void NetGame::AddPlayer(int iPlayer)
         netPlayers[iPlayer].mLastReceivedTurn = hostTurnNumber;
         NetAdmin::AddPlayer(iPlayer);
     }
+#if _MSC_VER >= 1930
+    ModLoader::PlayerEvents::PlayerJoin(iPlayer);
+#endif
 }
 
 // FUNCTION: SWBF2 0x005b8190
@@ -9802,6 +9817,9 @@ void NetGame::RemovePlayer(int iPlayer)
         }
     }
     Character* character = Character::FindPlayer(iPlayer);
+#if _MSC_VER >= 1930
+    ModLoader::PlayerEvents::PlayerLeave(iPlayer);
+#endif
     Character::RemovePlayer(iPlayer);
     NetSetup::RemoveGamePlayer(iPlayer);
     VoiceChat::Node* node = VoiceChat::Node::FindByID((unsigned char)iPlayer);
@@ -9855,6 +9873,7 @@ void NetGame::RemovePlayer(int iPlayer)
             clientBootPlayer = -1;
         }
     }
+
 }
 
 // GLOBAL: SWBF2 0x01e64b85

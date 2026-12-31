@@ -1,3 +1,6 @@
+#if _MSC_VER >= 1930
+#include "ModLoader/ModLoader.h"
+#endif
 #include "PebbleFL/Common/PblMath.h"
 #include "PopupText.h"
 #include "AmmoCounter.h"
@@ -974,6 +977,9 @@ int AddFlagCapturePoints(lua_State* L)
     if (pCharacter)
     {
         Character::GetPlayerStats(pCharacter).AddFlagCapture();
+#if _MSC_VER >= 1930
+        ModLoader::Dispatch("FlagCapture", {{"playerId",pCharacter->GetPlayerId()},{"team",pCharacter->GetTeamNumber()}});
+#endif
     }
     return 0;
 }
